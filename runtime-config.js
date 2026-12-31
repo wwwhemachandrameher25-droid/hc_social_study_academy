@@ -1,2 +1,1 @@
-// Generated file: public browser configuration only.
-window.HC_CONFIG = {"firebase":{"apiKey":"","authDomain":"","projectId":"","storageBucket":"","messagingSenderId":"","appId":""},"googleClientId":"","adminEmail":"muktidatameher@gmail.com"};
+window.HC_CONFIG = {"firebase":{"apiKey":"AIzaSyAhk9aInRFf29xckfZtdoIngHNWdAcUkIk","authDomain":"hc-social-study-academy.firebaseapp.com","projectId":"hc-social-study-academy","storageBucket":"hc-social-study-academy.firebasestorage.app","messagingSenderId":"109437684346","appId":"1:109437684346:web:3dff6dffdbaa37432989c3"},"googleClientId":"109437684346-egilv391ruigtond24kj9fk0hq2r00qk.apps.googleusercontent.com","adminEmail":"www.hemachandrameher25@gmail.com"};
