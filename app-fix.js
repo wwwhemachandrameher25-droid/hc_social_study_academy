@@ -101,6 +101,7 @@ function hcAddButton(){
       let n=prompt('What do you want to add?\n1. New Exam\n2. New Post\n3. Subject\n4. Folder / Chapter\n5. Announcement\nType the number');
       [null,hcAddExam,hcAddPost,hcAddSubject,hcAddFolder,hcAddAnnouncement][Number(n)]?.();
     };
+
     document.body.appendChild(b);
   }
   b.style.display=userRole==='admin'?'block':'none';
@@ -108,3 +109,36 @@ function hcAddButton(){
 const hcOldRender=render;
 render=function(){hcMergeCustom();hcOldRender();hcShowAnnouncements();hcAddButton()};
 hcMergeCustom();render();
+// ===== HC ADMIN FIX + ADD MENU : PART 2 =====
+applySession=async function(u){
+  let role=(u.email&&typeof ADMIN_EMAIL!=='undefined'&&
+    u.email.toLowerCase()===String(ADMIN_EMAIL).toLowerCase())?'admin':'student';
+  showSession(u,role);closeAuth();
+  await syncCloudContent();render();
+  if(role==='admin')toast('Admin login successful');
+};
+function hcAddDocument(){
+  hcMergeCustom();
+  let exam=hcPick('Select Exam',exams.map(e=>e.name));if(!exam)return;
+  let post=hcPick('Select Group / Post',exams.find(e=>e.name===exam).posts);if(!post)return;
+  let subject=hcPick('Select Subject',subjectsFor(exam,post));if(!subject)return;
+  let chapter=(prompt('Folder name. Leave empty if none')||'').trim();
+  let title=(prompt('Document title')||'').trim();if(!title)return;
+  let url=(prompt('Paste PDF / Document link')||'').trim();if(!url)return;
+  hcSaveItem({id:id(),type:'pdf',exam,post,subject,chapter,title,name:title,url,body:'',description:''});
+}
+hcAddButton=function(){
+  let b=document.getElementById('hcAddBtn');
+  if(!b){
+    b=document.createElement('button');b.id='hcAddBtn';b.textContent='➕ Add';
+    b.style.cssText='position:fixed;right:14px;bottom:150px;z-index:60;border-radius:999px;padding:14px 18px;box-shadow:0 4px 16px #0004';
+    document.body.appendChild(b);
+  }
+  b.onclick=()=>{
+    let n=prompt('What do you want to add?\n1. New Exam\n2. Group / Post\n3. Subject\n4. Folder\n5. Sub Folder\n6. Add Document\n7. Notification\nType the number');
+    [null,hcAddExam,hcAddPost,hcAddSubject,hcAddFolder,hcAddFolder,hcAddDocument,hcAddAnnouncement][Number(n)]?.();
+  };
+  b.style.display=userRole==='admin'?'block':'none';
+};
+if(window.fbAuth&&fbAuth.currentUser)applySession(fbAuth.currentUser);
+render();
