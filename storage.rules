@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function admin() {
+      return signedIn()
+        && request.auth.token.email == 'muktidatameher@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Public logo files are required for the public landing page.
+    match /site-assets/{fileName} {
+      allow read: if true;
+      allow write: if admin()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Academy PDFs require a signed-in student/admin.
+    match /site-assets/pdfs/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if admin()
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+    }
+
+    match /student-files/{uid}/{allPaths=**} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if admin() && request.resource.size < 25 * 1024 * 1024;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "hc-social-study-academy",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "build": "node scripts/generate-config.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}
