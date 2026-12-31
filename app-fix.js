@@ -22,3 +22,89 @@ const oldAdminForms=adminForms;
 adminForms=function(){return '<div class="card"><h3>☁️ PDF Drive me Upload</h3><input id="dTitle" placeholder="Title"><input id="dFile" type="file" accept="application/pdf"><button class="ok" onclick="driveUpload()">Upload</button><p class="muted" id="dStatus">Upload hone par link wale sab log PDF dekh sakte hain.</p></div>'+oldAdminForms()};
 function driveUpload(){const file=dFile.files[0],title=dTitle.value.trim(),cid=window.HC_CONFIG.googleClientId;if(userRole!=='admin')return toast('Admin only');if(!file||!title)return toast('Title aur PDF chuniye');if(file.type!=='application/pdf')return toast('Sirf PDF');if(!cid||!window.google)return toast('Google Client ID setup nahi hua');const path=getPath();driveClient=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/drive.file',callback:t=>t.access_token?sendToDrive(t.access_token,file,title,path):toast('Drive permission nahi mili')});driveClient.requestAccessToken()}
 async function sendToDrive(token,file,title,path){const status=m=>{const e=document.getElementById('dStatus');if(e)e.textContent=m},auth={Authorization:'Bearer '+token},json={...auth,'Content-Type':'application/json'};try{status('Upload ho raha hai...');const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'POST',headers:json,body:JSON.stringify({name:file.name,mimeType:'application/pdf'})});if(!start.ok)throw new Error('start '+start.status);const up=await fetch(start.headers.get('Location'),{method:'PUT',body:file});if(!up.ok)throw new Error('upload '+up.status);const {id:fid}=await up.json();const share=await fetch('https://www.googleapis.com/drive/v3/files/'+fid+'/permissions',{method:'POST',headers:json,body:'{"role":"reader","type":"anyone"}'});if(!share.ok)throw new Error('share '+share.status);const item={id:id(),type:'pdf',title,...path,url:'https://drive.google.com/file/d/'+fid+'/view',body:'',description:''};await fbDb.collection('academyContent').doc(String(item.id)).set(item);state.content.push(item);save();render();toast('PDF app me add ho gayi')}catch(e){console.error(e);status('Upload fail: '+e.message)}}
+// ===== HC ADD EVERYWHERE : PART 1 =====
+function hcMergeCustom(){
+  (state.content||[]).forEach(x=>{
+    if(x.type==='exam'&&x.name&&!exams.find(e=>e.name===x.name))
+      exams.push({name:x.name,posts:[]});
+    if(x.type==='post'&&x.exam&&x.name){
+      let e=exams.find(v=>v.name===x.exam);
+      if(!e){e={name:x.exam,posts:[]};exams.push(e)}
+      if(!e.posts.includes(x.name))e.posts.push(x.name);
+    }
+  });
+}
+const hcOldSubjectsFor=subjectsFor;
+subjectsFor=function(e,p){
+  let a=[...hcOldSubjectsFor(e,p)];
+  (state.content||[]).filter(x=>x.type==='subject'&&x.exam===e&&x.post===p)
+    .forEach(x=>{if(!a.includes(x.name))a.push(x.name)});
+  return a;
+};
+function hcSaveItem(item){
+  state.content.push(item);save();
+  if(fbDb)fbDb.collection('academyContent').doc(String(item.id)).set(item)
+    .then(()=>toast('Added. All users can see it'))
+    .catch(()=>toast('Cloud save failed. Check internet'));
+  hcMergeCustom();render();
+}
+function hcPick(title,list){
+  if(!list.length)return toast('Add the previous item first'),null;
+  let n=prompt(title+'\n'+list.map((v,i)=>(i+1)+'. '+v).join('\n')+'\nType the number');
+  return list[Number(n)-1]||null;
+}
+function hcAddExam(){
+  let name=(prompt('New Exam name')||'').trim();
+  if(name)hcSaveItem({id:id(),type:'exam',name,title:name});
+}
+function hcAddPost(){
+  hcMergeCustom();
+  let exam=hcPick('Select Exam',exams.map(e=>e.name));if(!exam)return;
+  let name=(prompt('New Post name')||'').trim();
+  if(name)hcSaveItem({id:id(),type:'post',exam,name,title:name});
+}
+function hcAddSubject(){
+  hcMergeCustom();
+  let exam=hcPick('Select Exam',exams.map(e=>e.name));if(!exam)return;
+  let post=hcPick('Select Post',exams.find(e=>e.name===exam).posts);if(!post)return;
+  let name=(prompt('Subject name')||'').trim();
+  if(name)hcSaveItem({id:id(),type:'subject',exam,post,name,title:name});
+}
+function hcAddFolder(){
+  hcMergeCustom();
+  let exam=hcPick('Select Exam',exams.map(e=>e.name));if(!exam)return;
+  let post=hcPick('Select Post',exams.find(e=>e.name===exam).posts);if(!post)return;
+  let subject=hcPick('Select Subject',subjectsFor(exam,post));if(!subject)return;
+  let parent=(prompt('Parent Folder name. Leave empty if none')||'').trim();
+  let name=(prompt('Folder / Chapter name')||'').trim();
+  if(name)hcSaveItem({id:id(),type:'chapter',exam,post,subject,chapter:parent,name,title:name});
+}
+function hcAddAnnouncement(){
+  let title=(prompt('Announcement title')||'').trim();if(!title)return;
+  let body=(prompt('Announcement message')||'').trim();
+  hcSaveItem({id:id(),type:'announcement',title,body,at:Date.now()});
+}
+function hcShowAnnouncements(){
+  let box=document.getElementById('notices');if(!box)return;
+  let a=(state.content||[]).filter(x=>x.type==='announcement')
+    .sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,3);
+  if(a.length)box.innerHTML=a.map(x=>
+    '<div class="notice"><b>📢 '+esc(x.title)+'</b><br>'+esc(x.body||'')+'</div>'
+  ).join('')+box.innerHTML;
+}
+function hcAddButton(){
+  let b=document.getElementById('hcAddBtn');
+  if(!b){
+    b=document.createElement('button');b.id='hcAddBtn';b.textContent='➕ Add';
+    b.style.cssText='position:fixed;right:14px;bottom:150px;z-index:60;border-radius:999px;padding:14px 18px;box-shadow:0 4px 16px #0004';
+    b.onclick=()=>{
+      let n=prompt('What do you want to add?\n1. New Exam\n2. New Post\n3. Subject\n4. Folder / Chapter\n5. Announcement\nType the number');
+      [null,hcAddExam,hcAddPost,hcAddSubject,hcAddFolder,hcAddAnnouncement][Number(n)]?.();
+    };
+    document.body.appendChild(b);
+  }
+  b.style.display=userRole==='admin'?'block':'none';
+}
+const hcOldRender=render;
+render=function(){hcMergeCustom();hcOldRender();hcShowAnnouncements();hcAddButton()};
+hcMergeCustom();render();
